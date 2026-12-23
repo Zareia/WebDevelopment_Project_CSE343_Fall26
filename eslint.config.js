@@ -8,18 +8,7 @@ export default [
   { ignores: ['**/dist', '**/node_modules', '**/coverage'] },
   js.configs.recommended,
   {
-    files: ['**/*.{js,jsx}'],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-    rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-    },
-  },
-  {
-    files: ['server/**/*.js', '*.js'],
+    files: ['server/**/*.{ts,js}', 'packages/**/*.{ts,js}'],
     languageOptions: { globals: globals.node },
   },
   {

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upvote Counter Component</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 flex items-center justify-center min-h-screen">
+
+  <!-- Upvote Button Component -->
+  <button
+    id="upvote-btn"
+    data-item-id="post_101"
+    data-upvoted="false"
+    aria-pressed="false"
+    class="group inline-flex items-center gap-2.5 px-4 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-medium text-sm shadow-sm transition-all duration-150 hover:border-indigo-500/60 hover:bg-slate-800/80 active:scale-95 disabled:opacity-60 disabled:pointer-events-none select-none cursor-pointer"
+  >
+    <!-- Up Arrow Icon -->
+    <svg
+      id="upvote-icon"
+      class="w-4 h-4 transition-transform duration-150 group-hover:-translate-y-0.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+
+    <span>Upvote</span>
+
+    <!-- Divider -->
+    <span class="h-4 w-px bg-slate-700"></span>
+
+    <!-- Counter Display -->
+    <span id="upvote-count" class="tabular-nums font-semibold text-slate-100">
+      42
+    </span>
+  </button>
+
+  <script>
+    class UpvoteButton {
+      constructor(buttonEl, apiBaseUrl = '/api/items') {
+        this.btn = buttonEl;
+        this.countEl = buttonEl.querySelector('#upvote-count');
+        this.itemId = buttonEl.dataset.itemId;
+        this.apiBaseUrl = apiBaseUrl;
+        this.isPending = false;
+
+        this.btn.addEventListener('click', () => this.handleUpvote());
+      }
+
+      get count() {
+        return parseInt(this.countEl.textContent, 10) || 0;
+      }
+
+      set count(value) {
+        this.countEl.textContent = value;
+      }
+
+      setActiveStyles(isActive) {
+        this.btn.dataset.upvoted = String(isActive);
+        this.btn.setAttribute('aria-pressed', String(isActive));
+
+        if (isActive) {
+          this.btn.classList.remove('border-slate-700', 'bg-slate-900', 'text-slate-300');
+          this.btn.classList.add('border-indigo-500', 'bg-indigo-500/15', 'text-indigo-300');
+        } else {
+          this.btn.classList.remove('border-indigo-500', 'bg-indigo-500/15', 'text-indigo-300');
+          this.btn.classList.add('border-slate-700', 'bg-slate-900', 'text-slate-300');
+        }
+      }
+
+      async handleUpvote() {
+        // Prevent spam clicks while request is in-flight
+        if (this.isPending || this.btn.dataset.upvoted === 'true') return;
+
+        const previousCount = this.count;
+        this.isPending = true;
+        this.btn.disabled = true;
+
+        // 1. Optimistic UI update (+1 immediately)
+        this.count = previousCount + 1;
+        this.setActiveStyles(true);
+
+        try {
+          // 2. Persist increment to database
+          const response = await fetch(`${this.apiBaseUrl}/${this.itemId}/upvote`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+
+          if (!response.ok) {
+            throw new Error(`Server responded with ${response.status}`);
+          }
+
+          const data = await response.json();
+
+          // 3. Sync with authoritative count from database
+          if (typeof data.upvotes === 'number') {
+            this.count = data.upvotes;
+          }
+        } catch (error) {
+          // 4. Rollback UI if database update failed
+          console.error('Upvote failed:', error);
+          this.count = previousCount;
+          this.setActiveStyles(false);
+        } finally {
+          this.isPending = false;
+          this.btn.disabled = false;
+        }
+      }
+    }
+
+    // Initialize component
+    const upvoteBtn = document.getElementById('upvote-btn');
+    new UpvoteButton(upvoteBtn);
+  </script>
+</body>
+</html>
